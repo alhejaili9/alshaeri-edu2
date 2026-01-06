@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام الشاعري لانشاء جدوال الاختبارات النهائية</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --header-yellow: #fff9c4;
+            --grade1: #fce4ec;
+            --grade2: #e3f2fd;
+            --grade3: #f1f8e9;
+            --grade4: #fff3e0;
+            --grade5: #f3e5f5;
+            --grade6: #e0f7fa;
+        }
+
+        body { font-family: 'Cairo', sans-serif; background-color: #f4f7f9; margin: 0; padding: 0; }
+
+        .admin-panel {
+            background: #ffffff; padding: 25px; border-bottom: 4px solid #2c3e50;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+        }
+        .section-header { background: #2c3e50; color: white; padding: 8px 15px; border-radius: 5px; font-size: 14px; margin-top: 15px; margin-bottom: 10px; }
+        .grid-config { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 10px; }
+        
+        #gradeInputsContainer { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 15px; }
+        .grade-card { padding: 12px; border: 1px solid #ddd; border-radius: 10px; }
+        
+        label { font-size: 12px; font-weight: bold; color: #333; display: block; margin-bottom: 4px; }
+        select, input, textarea { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; font-family: 'Cairo'; font-size: 13px; box-sizing: border-box; }
+        
+        .time-row { display: flex; align-items: center; gap: 5px; margin-top: 5px; }
+        .time-row label { margin-bottom: 0; font-size: 11px; width: auto; }
+
+        .btn-container { display: flex; gap: 10px; justify-content: center; margin-top: 20px; }
+        button { padding: 12px 25px; cursor: pointer; border: none; border-radius: 6px; font-weight: bold; transition: 0.3s; }
+        .btn-add { background-color: #2c3e50; color: white; }
+        .btn-print { background-color: #27ae60; color: white; }
+        .btn-clear { background-color: #e74c3c; color: white; }
+
+        .a4-page {
+            width: 210mm; min-height: 297mm; padding: 8mm; margin: 20px auto;
+            background: white; border: 1px solid #ddd; box-sizing: border-box;
+            position: relative; overflow: hidden;
+        }
+        .landscape { width: 297mm; min-height: 210mm; }
+
+        .header-container { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px; }
+        .header-side-right { width: 35%; font-size: 12px; line-height: 1.6; text-align: right; }
+        .header-center { width: 40%; text-align: center; }
+        .header-side-left { width: 25%; text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+        .logo-img { max-height: 60px; object-fit: contain; }
+
+        table.schedule { width: 100%; border-collapse: collapse; text-align: center; table-layout: fixed; }
+        .schedule th, .schedule td { border: 1px solid #000; padding: 2px; font-size: 11px; font-weight: bold; word-wrap: break-word; }
+        
+        .bg-y { background-color: var(--header-yellow); }
+        .c1 { background-color: var(--grade1); }
+        .c2 { background-color: var(--grade2); }
+        .c3 { background-color: var(--grade3); }
+        .c4 { background-color: var(--grade4); }
+        .c5 { background-color: var(--grade5); }
+        .c6 { background-color: var(--grade6); }
+
+        .notes-area { margin-top: 15px; text-align: right; font-size: 12px; line-height: 1.5; border-top: 2px solid #000; padding-top: 10px; }
+        .sigs { display: flex; justify-content: space-around; margin-top: 30px; font-weight: bold; font-size: 13px; text-align: center; }
+        
+        .prepared-by-web { max-width: 210mm; margin: 20px auto; text-align: center; font-size: 14px; font-weight: bold; color: #2c3e50; padding: 10px; border-top: 2px dashed #ccc; }
+
+        @media print {
+            .admin-panel, .no-print, .prepared-by-web { display: none !important; }
+            body { background: none; }
+            .a4-page { margin: 0; border: none; width: 100%; }
+            @page { margin: 5mm; }
+            .landscape { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="admin-panel no-print">
+    <h3 style="text-align:center; margin:0 0 15px 0; color:#2c3e50;">نظام الشاعري لانشاء جداول الاختبارات النهائية</h3>
+
+    <div class="section-header">1. إعدادات الهوية والمرحلة</div>
+    <div class="grid-config">
+        <div><label>🧭 اتجاه الصفحة:</label><select id="orient" onchange="updateUI()"><option value="portrait">رأسي (Portait)</option><option value="landscape">أفقي (Landscape)</option></select></div>
+        <div><label>🏫 المرحلة:</label>
+            <select id="stage" onchange="switchStage()">
+                <option value="المتوسطة">المرحلة المتوسطة</option>
+                <option value="الابتدائية">المرحلة الابتدائية</option>
+            </select>
+        </div>
+        <div><label>📅 الفصل الدراسي:</label><select id="term" onchange="updateUI()"><option value="الأول">الأول</option><option value="الثاني">الثاني</option><option value="الثالث">الثالث</option></select></div>
+        <div><label>🗓️ العام الدراسي:</label><input type="text" id="yearInput" value="1447هـ" oninput="updateUI()"></div>
+    </div>
+
+    <div class="section-header">2. التوقيعات</div>
+    <div class="grid-config">
+        <div><label>وكيل المدرسة:</label><input type="text" id="n1" placeholder="الاسم" oninput="updateUI()"></div>
+        <div><label>المشرف الأكاديمي:</label><input type="text" id="n2" placeholder="الاسم" oninput="updateUI()"></div>
+        <div><label>مدير المدرسة:</label><input type="text" id="n3" placeholder="الاسم" oninput="updateUI()"></div>
+    </div>
+
+    <div class="section-header">3. بيانات اليوم والتاريخ</div>
+    <div class="grid-config" style="grid-template-columns: 1fr 2fr;">
+        <div><label>اليوم:</label><select id="dayName"><option>الأحد</option><option>الإثنين</option><option>الثلاثاء</option><option>الأربعاء</option><option>الخميس</option></select></div>
+        <div>
+            <label>التاريخ الهجري:</label>
+            <div style="display:flex; gap:5px;">
+                <select id="hDay"></select><select id="hMonth"></select><select id="hYearSelect"></select>
+            </div>
+        </div>
+    </div>
+
+    <div class="section-header">4. المواد والأوقات لكل صف</div>
+    <div id="gradeInputsContainer"></div>
+
+    <div class="section-header">5. تعليمات الاختبار</div>
+    <div style="margin-bottom:10px;">
+        <select id="instrSel" style="margin-bottom:10px;" onchange="addReadyInstr()">
+            <option value="">-- اختر تعليمات جاهزة للإضافة --</option>
+            <option>1- الاختبار أثناء اليوم الدراسي.</option>
+            <option>2- المحافظة على الهدوء داخل القاعة وتنفيذ تعليمات إدارة المدرسة.</option>
+            <option>3- يرجى من الجميع المحافظة على الكتب المدرسية ووضعها في المكان المخصص لها.</option>
+            <option>4- على ولي الأمر التقيد في الحضور بالوقت الذي تحدده المدرسة لفتح أبوابها للطلاب.</option>
+        </select>
+        <textarea id="manualInstrArea" rows="4" oninput="updateUI()" placeholder="اكتب التعليمات هنا مباشرة..."></textarea>
+    </div>
+
+    <div class="btn-container">
+        <button class="btn-add" onclick="addRow()">➕ إضافة اليوم للجدول</button>
+        <button class="btn-clear" onclick="clearTable()">🗑️ مسح الجدول</button>
+        <button class="btn-print" onclick="window.print()">🖨️ طباعة الجدول</button>
+    </div>
+</div>
+
+<div id="paper" class="a4-page">
+    <div class="header-container">
+        <div class="header-side-right">
+            المملكة العربية السعودية<br>
+            وزارة التعليم<br>
+            الإدارة العامة للتعليم بالمدينة المنورة<br>
+            مدارس العقيق الأهلية (بنين)
+        </div>
+        <div class="header-center">
+            <strong style="font-size: 16px;">جدول اختبارات <span id="hStageTitle">المرحلة المتوسطة</span></strong><br>
+            <span>(نهاية الفصل الدراسي)</span><br>
+            <span style="font-size: 13px;">الفصل الدراسي <span id="hTerm">الأول</span> - لعام <span id="hYear">1447هـ</span></span>
+        </div>
+        <div class="header-side-left">
+            <img src="ministry-logo.png" class="logo-img" alt="وزارة التعليم">
+            <img src="alaqeeq-logo.png" class="logo-img" alt="مدارس العقيق">
+        </div>
+    </div>
+
+    <table class="schedule" id="mainTable">
+        <thead id="tableHead"></thead>
+        <tbody id="tableBody"></tbody>
+    </table>
+
+    <div class="notes-area">
+        <strong>ملاحظات مهمة: عزيزي الطالب</strong>
+        <div id="pInstrDisplay" style="white-space: pre-line; margin-top:3px;"></div>
+    </div>
+
+    <div class="sigs">
+        <div>وكيل المدرسة / <br><span id="pN1">.................</span></div>
+        <div>المشرف الأكاديمي / <br><span id="pN2">.................</span></div>
+        <div>مدير المدرسة / <br><span id="pN3">.................</span></div>
+    </div>
+</div>
+
+<div class="prepared-by-web no-print">إعداد المعلم / عبدالرحمن سعد الحجيلي</div>
+
+<script>
+    const subjects = ["رياضيات", "لغتي", "علوم", "اللغة الإنجليزية", "الدراسات الإسلامية", "الدراسات الاجتماعية", "المهارات الرقمية", "التربية الفنية", "المهارات الحياتية", "القرآن الكريم", "التفكير الناقد"];
+    const times = ["07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00"];
+    
+    const hDay = document.getElementById('hDay');
+    for(let i=1; i<=30; i++) hDay.add(new Option(i, i < 10 ? '0'+i : i));
+    const months = ["محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"];
+    const hMonth = document.getElementById('hMonth');
+    months.forEach((m, i) => hMonth.add(new Option(m, (i+1) < 10 ? '0'+(i+1) : (i+1))));
+    const hYearSelect = document.getElementById('hYearSelect');
+    for(let y=1447; y<=1450; y++) hYearSelect.add(new Option(y, y));
+
+    function switchStage() {
+        const stage = document.getElementById('stage').value;
+        const container = document.getElementById('gradeInputsContainer');
+        container.innerHTML = "";
+        document.getElementById('tableBody').innerHTML = ""; 
+        
+        let grades = [];
+        if(stage === "المتوسطة") {
+            grades = ["الأول المتوسط", "الثاني المتوسط", "الثالث المتوسط"];
+            document.getElementById('orient').value = "portrait";
+        } else {
+            grades = ["الأول الابتدائي", "الثاني الابتدائي", "الثالث الابتدائي", "الرابع الابتدائي", "الخامس الابتدائي", "السادس الابتدائي"];
+            document.getElementById('orient').value = "landscape";
+        }
+
+        grades.forEach((g, index) => {
+            const card = document.createElement('div');
+            card.className = `grade-card c${index + 1}`;
+            card.innerHTML = `
+                <label>${g}:</label>
+                <select id="s${index+1}" class="subj-list"></select>
+                <div class="time-row">
+                    <label>من:</label><select id="h${index+1}s" class="time-h"></select>
+                    <label>إلى:</label><select id="h${index+1}e" class="time-h"></select>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+
+        document.querySelectorAll('.subj-list').forEach(sel => subjects.forEach(s => sel.add(new Option(s, s))));
+        document.querySelectorAll('.time-h').forEach(sel => {
+            times.forEach(t => sel.add(new Option(t, t)));
+            sel.value = sel.id.endsWith('s') ? "07:30" : "09:00";
+        });
+
+        renderTableHeader(grades);
+        updateUI();
+    }
+
+    function renderTableHeader(grades) {
+        const hHead = document.getElementById('tableHead');
+        let html = `
+            <tr class="bg-y">
+                <th rowspan="3" style="width: 12%;">اليوم والتاريخ</th>
+                <th rowspan="3" style="width: 4%;">الفترة</th>
+                ${grades.map((g, i) => `<th colspan="3" class="c${i+1}">${g}</th>`).join('')}
+            </tr>
+            <tr class="bg-y">
+                ${grades.map((g, i) => `<th rowspan="2" class="c${i+1}">المادة</th><th colspan="2" class="c${i+1}">الزمن</th>`).join('')}
+            </tr>
+            <tr class="bg-y">
+                ${grades.map(() => `<th>من</th><th>إلى</th>`).join('')}
+            </tr>
+        `;
+        hHead.innerHTML = html;
+    }
+
+    function updateUI() {
+        document.getElementById('hStageTitle').textContent = document.getElementById('stage').value;
+        document.getElementById('hTerm').textContent = document.getElementById('term').value;
+        document.getElementById('hYear').textContent = document.getElementById('yearInput').value;
+        document.getElementById('paper').className = 'a4-page ' + document.getElementById('orient').value;
+        document.getElementById('pN1').textContent = document.getElementById('n1').value || ".................";
+        document.getElementById('pN2').textContent = document.getElementById('n2').value || ".................";
+        document.getElementById('pN3').textContent = document.getElementById('n3').value || ".................";
+        document.getElementById('pInstrDisplay').textContent = document.getElementById('manualInstrArea').value;
+    }
+
+    function addReadyInstr() {
+        const sel = document.getElementById('instrSel');
+        if(sel.value) {
+            const area = document.getElementById('manualInstrArea');
+            area.value += (area.value ? "\n" : "") + sel.value;
+            updateUI();
+            sel.value = ""; 
+        }
+    }
+
+    function addRow() {
+        const stage = document.getElementById('stage').value;
+        const count = stage === "المتوسطة" ? 3 : 6;
+        const day = document.getElementById('dayName').value;
+        const fullDate = day + "<br>" + document.getElementById('hYearSelect').value + "/" + document.getElementById('hMonth').value + "/" + document.getElementById('hDay').value + "هـ";
+
+        const row = document.createElement('tr');
+        let cells = `<td class="bg-y">${fullDate}</td><td class="bg-y">الأولى</td>`;
+        
+        for(let i=1; i<=count; i++) {
+            cells += `
+                <td class="c${i}">${document.getElementById('s'+i).value}</td>
+                <td class="c${i}">${document.getElementById('h'+i+'s').value}</td>
+                <td class="c${i}">${document.getElementById('h'+i+'e').value}</td>
+            `;
+        }
+        row.innerHTML = cells;
+        document.getElementById('tableBody').appendChild(row);
+    }
+
+    function clearTable() {
+        if(confirm("هل تريد مسح الجدول؟")) document.getElementById('tableBody').innerHTML = "";
+    }
+
+    window.onload = switchStage;
+</script>
+</body>
+</html>

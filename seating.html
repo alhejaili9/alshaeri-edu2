@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>نظام الشاعري لإصدار بطاقات الجلوس - مدارس العقيق</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --card-width: 7cm;
+            --card-height: 10cm;
+            --primary-color: #1a5f7a;
+        }
+
+        body {
+            font-family: 'Traditional Arabic', serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .admin-panel {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            max-width: 950px;
+            margin: 0 auto 30px auto;
+            border-top: 6px solid var(--primary-color);
+        }
+
+        .section-title {
+            color: var(--primary-color);
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 32px;
+        }
+
+        .alert-note {
+            background-color: #fff9db;
+            border-right: 5px solid #fcc419;
+            padding: 12px;
+            margin-bottom: 20px;
+            font-size: 16px;
+            color: #856404;
+            font-weight: bold;
+        }
+
+        .excel-import-box {
+            background: #eef2f3;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1.5px solid #cbd5e1;
+            margin-bottom: 15px;
+        }
+
+        .grid-inputs {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 10px;
+        }
+
+        .form-group { display: flex; flex-direction: column; }
+        label { font-weight: bold; margin-bottom: 5px; font-size: 18px; color: #333; }
+        input, select, textarea { 
+            padding: 10px; border: 1px solid #ccc; border-radius: 6px; 
+            font-family: 'Traditional Arabic', serif; font-size: 18px; background: white;
+        }
+        
+        textarea { grid-column: span 4; height: 100px; }
+
+        .sort-tools {
+            grid-column: span 4;
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+            justify-content: center;
+        }
+
+        .btn-sort {
+            background-color: #e2e8f0; border: 1px solid #cbd5e1; padding: 5px 20px;
+            border-radius: 5px; cursor: pointer; font-family: 'Traditional Arabic', serif;
+        }
+
+        .btn-generate {
+            background-color: #27ae60; color: white; padding: 15px; border: none;
+            border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 24px;
+            width: 100%; font-family: 'Traditional Arabic', serif; margin-top: 20px;
+        }
+
+        .developer-credit {
+            text-align: center; margin-top: 15px; font-size: 18px; color: #555; font-weight: bold;
+        }
+
+        #printArea {
+            display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+        }
+
+        .card {
+            width: var(--card-width); height: var(--card-height); border: 1.5px solid #000;
+            background: white; padding: 12px; box-sizing: border-box; display: flex;
+            flex-direction: column; page-break-inside: avoid; overflow: hidden;
+        }
+
+        .header {
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid #000; padding-bottom: 5px; height: 75px;
+        }
+
+        .header img { max-height: 60px; max-width: 65px; object-fit: contain; }
+        .header-text { font-size: 10px; font-weight: bold; text-align: center; line-height: 1.3; flex: 1; margin: 0 5px; }
+
+        .content { flex-grow: 1; margin-top: 15px; display: flex; flex-direction: column; }
+        .info-row { display: flex; margin-bottom: 12px; font-size: 20px; align-items: baseline; }
+        .label { color: red; font-weight: bold; min-width: 90px; }
+        .value { flex: 1; font-weight: bold; text-align: right; color: #000; }
+
+        .seat-box {
+            margin-top: auto; text-align: center; border-top: 1.5px solid #000; padding-top: 8px; margin-bottom: 5px;
+        }
+        .seat-label { font-size: 19px; color: red; font-weight: bold; display: block; }
+        .seat-val { font-size: 30px !important; font-weight: bold; color: #000; }
+
+        @media print {
+            .admin-panel { display: none !important; }
+            body { background: white; padding: 0; }
+            .card { margin: 10mm; border: 1.5px solid #000 !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="admin-panel">
+        <h2 class="section-title">نظام الشاعري لإصدار بطاقات الجلوس</h2>
+        
+        <div class="excel-import-box">
+            <p style="margin:0 0 10px 0; font-weight:bold;">📥 استيراد من إكسل (A: الاسم | B: رقم الجلوس | C: الصف | D: الفصل | E: اللجنة):</p>
+            <input type="file" id="excelFile" accept=".xlsx, .xls" onchange="importFullData(this)">
+        </div>
+
+        <div class="alert-note">
+            ⚠️ تنبيه: الإعدادات الافتراضية أدناه تُستخدم للطلاب المضافين يدوياً فقط.
+        </div>
+
+        <div class="grid-inputs">
+            <div class="form-group">
+                <label>المرحلة:</label>
+                <select id="defStage" onchange="updateGrades()">
+                    <option value="المتوسطة">المرحلة المتوسطة</option>
+                    <option value="الابتدائية">المرحلة الابتدائية</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>الصف:</label>
+                <select id="defGrade">
+                    <option value="الأول المتوسط">الأول المتوسط</option>
+                    <option value="الثاني المتوسط">الثاني المتوسط</option>
+                    <option value="الثالث المتوسط">الثالث المتوسط</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>الفصل:</label>
+                <select id="defSection">
+                    <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                    <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>رقم اللجنة:</label>
+                <select id="defComm">
+                    </select>
+            </div>
+            <div class="form-group">
+                <label>بداية رقم الجلوس:</label>
+                <input type="number" id="startNo" value="1001">
+            </div>
+
+            <textarea id="manualNames" style="grid-column: span 4; height: 100px;" placeholder="أو الصق الأسماء هنا يدوياً..."></textarea>
+            
+            <div class="sort-tools">
+                <button type="button" class="btn-sort" onclick="sortNames('asc')">ترتيب أبجدي (أ - ي) ↑</button>
+                <button type="button" class="btn-sort" onclick="sortNames('desc')">ترتيب أبجدي (ي - أ) ↓</button>
+            </div>
+        </div>
+
+        <button class="btn-generate" onclick="generateCards()">توليد البطاقات والطباعة</button>
+        <div class="developer-credit">إعداد المعلم: عبدالرحمن سعد الحجيلي</div>
+    </div>
+
+    <div id="printArea"></div>
+
+    <script>
+        const imgMinistry = "ministry.png"; 
+        const imgSchool = "school.png";    
+
+        function toArabicDigits(num) {
+            if (!num) return "";
+            const id = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+            return num.toString().replace(/[0-9]/g, w => id[+w]);
+        }
+
+        // تحديث خيارات الصفوف بناءً على المرحلة
+        function updateGrades() {
+            const stage = document.getElementById('defStage').value;
+            const gradeSelect = document.getElementById('defGrade');
+            gradeSelect.innerHTML = "";
+            
+            if (stage === "المتوسطة") {
+                const options = ["الأول المتوسط", "الثاني المتوسط", "الثالث المتوسط"];
+                options.forEach(opt => {
+                    let o = document.createElement('option');
+                    o.value = opt; o.text = opt;
+                    gradeSelect.appendChild(o);
+                });
+            } else {
+                const options = ["الأول الابتدائي", "الثاني الابتدائي", "الثالث الابتدائي", "الرابع الابتدائي", "الخامس الابتدائي", "السادس الابتدائي"];
+                options.forEach(opt => {
+                    let o = document.createElement('option');
+                    o.value = opt; o.text = opt;
+                    gradeSelect.appendChild(o);
+                });
+            }
+        }
+
+        const cSel = document.getElementById('defComm');
+        for(let i=1; i<=25; i++) {
+            let o = document.createElement('option');
+            o.value = i; o.text = toArabicDigits(i); 
+            cSel.appendChild(o);
+        }
+
+        function sortNames(order) {
+            const textarea = document.getElementById('manualNames');
+            if (textarea.disabled) return;
+            let names = textarea.value.split('\n').filter(name => name.trim() !== "");
+            names.sort((a, b) => order === 'asc' ? a.localeCompare(b, 'ar') : b.localeCompare(a, 'ar'));
+            textarea.value = names.join('\n');
+        }
+
+        let studentsList = [];
+
+        function importFullData(input) {
+            const file = input.files[0];
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+                const json = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], {header: 1});
+                studentsList = []; 
+                json.forEach((row, index) => {
+                    if (row[0] && row[0].toString().trim() !== "") { 
+                        studentsList.push({
+                            name: row[0], seatNo: row[1] || "", grade: row[2] || "",
+                            section: row[3] || "", committee: row[4] || ""
+                        });
+                    }
+                });
+                alert("تم الاستيراد بنجاح.");
+                document.getElementById('manualNames').value = "تم استيراد البيانات من الإكسل بنجاح.";
+                document.getElementById('manualNames').disabled = true;
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function generateCards() {
+            const area = document.getElementById('printArea');
+            area.innerHTML = ""; 
+            const selectedStage = document.getElementById('defStage').value;
+
+            if (studentsList.length === 0) {
+                const namesArr = document.getElementById('manualNames').value.trim().split('\n');
+                if (namesArr[0] === "" || namesArr[0].includes("استيراد")) { alert("يرجى إدخال أسماء"); return; }
+                let sNo = parseInt(document.getElementById('startNo').value);
+                namesArr.forEach(n => {
+                    studentsList.push({
+                        name: n.trim(), seatNo: sNo++, grade: document.getElementById('defGrade').value,
+                        section: document.getElementById('defSection').value, committee: document.getElementById('defComm').value
+                    });
+                });
+            }
+
+            studentsList.forEach(st => {
+                let cleanGrade = st.grade.toString().replace("الصف ", "");
+                area.innerHTML += `
+                    <div class="card">
+                        <div class="header">
+                            <img src="${imgMinistry}" onerror="this.src='https://via.placeholder.com/60?text=Ministry'">
+                            <div class="header-text">
+                                المملكة العربية السعودية<br>
+                                الإدارة العامة للتعليم بالمدينة المنورة<br>
+                                مدارس العقيق الأهلية (بنين)<br>
+                                المرحلة ${selectedStage}
+                            </div>
+                            <img src="${imgSchool}" onerror="this.src='https://via.placeholder.com/60?text=School'">
+                        </div>
+                        <div class="content">
+                            <div class="info-row"><span class="label">اسم الطالب:</span><span class="value">${st.name}</span></div>
+                            <div class="info-row"><span class="label">الصف:</span><span class="value">${cleanGrade}</span></div>
+                            <div class="info-row"><span class="label">الفصل:</span><span class="value">${toArabicDigits(st.section)}</span></div>
+                            <div class="info-row"><span class="label">رقم اللجنة:</span><span class="value">${toArabicDigits(st.committee)}</span></div>
+                            <div class="seat-box">
+                                <span class="seat-label">رقم الجلوس</span>
+                                <span class="seat-val">${toArabicDigits(st.seatNo)}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            setTimeout(() => { window.print(); }, 500);
+            studentsList = [];
+            document.getElementById('manualNames').disabled = false;
+        }
+    </script>
+</body>
+</html>
